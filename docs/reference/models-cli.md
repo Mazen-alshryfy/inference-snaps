@@ -3,12 +3,12 @@
 # Command line interface (CLI)
 
 This document provides a complete reference for the command line interface (CLI).
-It describes all available commands, options, arguments, and expected behavior. 
+It describes all available commands, options, arguments, and expected behavior.
 The CLI interface is the same across all inference snaps.
 
 ## Overview
 
-The CLI is the main entry point to interact with the inference snap, manage engines, configure settings, and run interactive sessions. 
+The CLI is the main entry point to interact with the inference snap, manage engines, configure settings, and run interactive sessions.
 The syntax used is:
 
 ```shell
@@ -17,64 +17,78 @@ The syntax used is:
 
 ## Global options
 
-To show usage information about any of the commands, set the `--help` flag.
+To show usage information about any of the commands, set the `--help` or `-h` flag.
+Set `--verbose` or `-v` to enable verbose logging.
 
 For example:
 
 ```{terminal}
-gemma3 --help
+qwen3-5 --help
 
-gemma3 runs an engine that is optimized for your host machine,
+qwen3-5 runs an engine that is optimized for your host machine,
 providing a local service endpoint.
 
 Use this command to configure the active engine, or switch to an alternative engine.
 
 Usage:
-  gemma3 [command]
+  qwen3-5 [command]
 
 Basic Commands:
   status       Show the status
   chat         Start the chat CLI
+  webui        Launch web UI
 
 Configuration Commands:
   get          Print configurations
   set          Set configurations
+  unset        Unset configurations
 
 Management Commands:
-  list-engines List available engines
-  show-engine  Print information about an engine
+  engines      List available engines
+  engine       Print information about an engine
   use-engine   Select an engine
+  models       List available models
+  model        Print information about a model
+  use-model    Select a model
 
 Additional Commands:
-  show-machine Print information about the host machine
+  machine      Print information about the host machine
   prune-cache  Remove cached data
+  version      Show version information
   help         Help about any command
 
 Flags:
-  -h, --help      help for cli
+  -h, --help      help for qwen3-5
   -v, --verbose   Enable verbose logging
 
-Use "gemma3 [command] --help" for more information about a command.
+Use "qwen3-5 [command] --help" for more information about a command.
 
-Use "snap logs|start|stop|restart gemma3" for service management.
+Use "snap logs|start|stop|restart qwen3-5" for service management.
 ```
+
+`chat` and `webui` appear only in inference snaps that enable those features.
 
 ## Basic commands
 
-These provide the core functionality for everyday use such as checking tool status or starting an interactive chat session.
+These provide the core functionality for everyday use such as checking tool status, chatting from the terminal, or opening the web interface.
 
 ### `status`
 
 Displays information about the server and runtime environment.
 
 ```shell
-<inference-snap> status
+<inference-snap> status [flags]
 ```
 
 Details shown:
 
 * Service status and active endpoints
 * Currently selected engine
+
+Supported flags:
+
+* `--format`: output format (`yaml` default, or `json`)
+* `--wait-for-components`: wait for engine components to be installed before reporting status
 
 <!-- * Availability of better engines, e.g., after attaching new hardware or installing drivers.
 * Missing drivers for available hardware
@@ -83,63 +97,91 @@ Details shown:
 ### `chat`
 
 Launch the command-line chat application.
+This command is available when chat is enabled for the snap.
 
 ```shell
 <inference-snap> chat
 ```
 
-## Configuration commands
+### `webui`
 
-Change configuration options including reading, and setting persistent parameters.
-
-### `set`
-
-Set configuration values.
+Open the snap's built-in web user interface in the default browser.
+This command is available when the web UI is enabled for the snap.
 
 ```shell
-<inference-snap> set <key>=<value>
+<inference-snap> webui
 ```
 
-The `set` command overrides configuration values. 
-Unknown keys are rejected.
+## Configuration commands
+
+Change configuration options, including reading, setting, and resetting persistent parameters.
 
 ### `get`
 
-The `get` command retrieves configuration values.
+Retrieve configuration values.
 
 ```shell
-<inference-snap> get [key]
- ```
+<inference-snap> get [<key>]
+```
 
 If no key is given, all configurations are listed in tabular form.
 
-## Management commands
+### `set`
 
-Manage available engines by listing, inspecting, and selecting them for use.
-
-### `list-engines`
-
-List engines with details including name, description, vendor, and compatibility.
+Set one or more configuration values.
 
 ```shell
-<inference-snap> list-engines
+<inference-snap> set <key=value>... [flags]
+```
+
+The `set` command overrides configuration values.
+Unknown keys are rejected.
+
+Supported flags:
+
+* `--assume-yes`: assume yes for all prompts
+* `--no-restart`: do not restart the snap after setting the configuration
+
+### `unset`
+
+Reset a user configuration key to its package or engine default, or remove it when no default exists.
+
+```shell
+<inference-snap> unset <key> [flags]
+```
+
+Supported flags:
+
+* `--assume-yes`: assume yes for all prompts
+* `--no-restart`: do not restart the snap after unsetting the configuration
+
+## Management commands
+
+Manage available engines and models by listing, inspecting, and selecting them for use.
+
+### `engines`
+
+List available engines with details including name, description, vendor, and compatibility.
+
+```shell
+<inference-snap> engines [flags]
 ```
 
 The currently active engine is signified with an asterisk (*).
 
-The default output format is `table`. 
-For JSON serialization, set `--format=json`. 
+The default output format is `table`.
+For JSON serialization, set `--format=json`.
 
-### `show-engine`
+### `engine`
 
-Show engine details.
+Print information about the active engine, or a specified engine.
 
 ```shell
-<inference-snap> show-engine <engine> [flags]
+<inference-snap> engine [<engine>] [flags]
 ```
 
-The default output format is `yaml`. 
-For JSON serialization, set `--format=json`. 
+The default output format is `yaml`.
+For JSON serialization, set `--format=json`.
 
 The command's output includes information such as:
 
@@ -152,17 +194,26 @@ The command's output includes information such as:
 To switch to a specific engine:
 
 ```shell
-<inference-snap> use-engine <engine>
+<inference-snap> use-engine <engine> [flags]
 ```
 
 To automatically select the best match, considering the hardware and compute capabilities of the host machine:
 
 ```shell
-<inference-snap> use-engine --auto
+<inference-snap> use-engine --auto [flags]
 ```
 
 Switching engines will trigger the download of engine resources (as snap components).
-A confirmation prompt will appear before downloading.
+A confirmation prompt will appear before downloading unless `--assume-yes` is passed.
+
+Supported flags:
+
+* `--auto`: automatically select a compatible engine
+* `--fix`: fix issues with the currently active engine
+* `--fallback`: fallback engine to use when hardware information is unavailable (requires `--auto` or `--fix`)
+* `--components`: consider pre-installed components (requires `--auto`)
+* `--assume-yes`: assume yes for all prompts
+* `--no-restart`: do not restart the snap after changing the engine
 
 ```{tip}
 The `use-engine --auto` command is usually called during the inference snap installation.
@@ -170,17 +221,54 @@ This command can also be used to revert to the original engine after manual chan
 or to select the best engine match after driver updates, or new hardware installation.
 ```
 
-## Additional commands
+### `models`
 
-### `show-machine`
-
-Show information about the host machine.
+List models supported by the active engine.
 
 ```shell
-<inference-snap> show-machine [flags]
+<inference-snap> models [flags]
 ```
 
-The default output format is `yaml`. 
+Supported flags:
+
+* `--all`: list all models, including those not supported by the active engine
+* `--format`: output format (`table` default, or `json`)
+
+### `model`
+
+Print information about the active model, or a specified model.
+
+```shell
+<inference-snap> model [<model>] [flags]
+```
+
+The default output format is `yaml`.
+For JSON serialization, set `--format=json`.
+
+### `use-model`
+
+Select a model supported by the active engine.
+
+```shell
+<inference-snap> use-model [<model>] [flags]
+```
+
+Supported flags:
+
+* `--assume-yes`: assume yes for all prompts
+* `--no-restart`: do not restart the snap after changing the model
+
+## Additional commands
+
+### `machine`
+
+Print information about the host machine, including hardware and compute resources.
+
+```shell
+<inference-snap> machine [flags]
+```
+
+The default output format is `yaml`.
 For JSON serialization, set `--format=json`.
 
 ### `prune-cache`
@@ -190,7 +278,7 @@ Remove cached resources of the snap or an engine.
 To remove all cached data of the snap, including data of all inactive engines:
 
 ```shell
-<inference-snap> prune-cache 
+<inference-snap> prune-cache
 ```
 
 To remove cached data of a specific engine:
@@ -205,3 +293,14 @@ To skip it, for example in scripts, add `--assume-yes`.
 The cache pruning typically involves removal of unused components, configurations, and temporary files.
 Keep in mind that removal of components does not immediately free up disk space.
 The components are marked for deletion and will be removed by the snap system at a later time.
+
+### `version`
+
+Show snap and CLI version information.
+
+```shell
+<inference-snap> version [flags]
+```
+
+The default output format is `yaml`.
+For JSON serialization, set `--format=json`.
